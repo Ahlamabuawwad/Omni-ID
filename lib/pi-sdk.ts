@@ -42,6 +42,7 @@ export interface PaymentVerificationData {
 export interface PiUser {
   uid: string
   username: string
+  walletAddress?: string
   accessToken: string
 }
 
@@ -183,7 +184,9 @@ export async function createPiPayment(
 }
 
 // Authenticate user with Pi Network
-export async function authenticatePiUser(scopes: string[] = ["username", "payments"]): Promise<PiUser> {
+export async function authenticatePiUser(
+  scopes: string[] = ["username", "payments", "wallet_address"],
+): Promise<PiUser> {
   console.log("[v0] Authenticating Pi user with scopes:", scopes)
 
   if (!isPiSDKAvailable()) {
@@ -202,6 +205,7 @@ export async function authenticatePiUser(scopes: string[] = ["username", "paymen
     const piUser: PiUser = {
       uid: auth.user.uid,
       username: auth.user.username,
+      walletAddress: auth.user.wallet_address,
       accessToken: auth.accessToken,
     }
 

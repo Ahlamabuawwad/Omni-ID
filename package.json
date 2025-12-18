@@ -1,7 +1,18 @@
 {
-  "name": "my-v0-project",
-  "version": "0.1.0",
+  "name": "omni-id",
+  "version": "2.0.0",
   "private": true,
+  "description": "Omni ID - Decentralized digital identity management for people, devices and robots on Pi Network",
+  "keywords": [
+    "pi-network",
+    "digital-identity",
+    "blockchain",
+    "decentralized",
+    "web3",
+    "cryptocurrency"
+  ],
+  "license": "MIT",
+  "author": "Omni ID Team",
   "scripts": {
     "build": "next build",
     "dev": "next dev",
@@ -49,7 +60,7 @@
     "geist": "latest",
     "input-otp": "1.4.1",
     "lucide-react": "^0.454.0",
-    "next": "^16.0.10",
+    "next": "15.2.4",
     "next-themes": "latest",
     "react": "^19",
     "react-day-picker": "9.8.0",

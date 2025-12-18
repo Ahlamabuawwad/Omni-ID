@@ -1,27 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import {
-  ArrowUpRight,
-  ArrowDownLeft,
-  Wallet,
-  TrendingUp,
-  ExternalLink,
-  Download,
-  Send,
-  QrCode,
-  Shield,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  Loader2,
-} from "lucide-react"
-import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
   DialogContent,
@@ -30,10 +13,26 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
+import { Badge } from "@/components/ui/badge"
+import {
+  Send,
+  QrCode,
+  Download,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Clock,
+  CheckCircle,
+  XCircle,
+  Wallet,
+  ShieldCheck,
+  DollarSign,
+  Shield,
+} from "lucide-react"
 import { useLanguage } from "@/components/language-provider"
 import { useAuth } from "@/components/auth-provider"
 import { useToast } from "@/hooks/use-toast"
 import { PayWithPiButton } from "@/components/pay-with-pi-button"
+import { LoginPromptDialog } from "@/components/login-prompt-dialog"
 import {
   getWalletBalance,
   getTransactions,
@@ -52,7 +51,7 @@ import {
 
 export function WalletTab() {
   const { language, t } = useLanguage()
-  const { user } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const { toast } = useToast()
 
   const [balance, setBalance] = useState<WalletBalance | null>(null)
@@ -64,6 +63,7 @@ export function WalletTab() {
   const [showPiPaymentDialog, setShowPiPaymentDialog] = useState(false)
   const [piPaymentAmount, setPiPaymentAmount] = useState("")
   const [piPaymentMemo, setPiPaymentMemo] = useState("")
+  const [showLoginPrompt, setShowLoginPrompt] = useState(false)
 
   const [sendForm, setSendForm] = useState({ recipient: "", amount: "", description: "" })
   const [okxAmount, setOkxAmount] = useState("")
@@ -74,7 +74,6 @@ export function WalletTab() {
 
   const gateway = isPiBrowser() ? "Pi Browser" : isOKXWallet() ? "OKX Wallet" : "Web"
 
-  // Load wallet data
   useEffect(() => {
     if (user) {
       setBalance(getWalletBalance(user.id))
@@ -82,7 +81,6 @@ export function WalletTab() {
     }
   }, [user])
 
-  // Refresh transactions periodically
   useEffect(() => {
     if (!user) return
 
@@ -94,19 +92,26 @@ export function WalletTab() {
     return () => clearInterval(interval)
   }, [user])
 
+  const requireAuth = (action: () => void) => {
+    if (!isAuthenticated) {
+      setShowLoginPrompt(true)
+      return false
+    }
+    action()
+    return true
+  }
+
   const handleSend2FA = () => {
     if (!user) return
 
     const code = generate2FACode()
     setGeneratedCode(code)
+
     send2FACode(user.id, code)
 
     toast({
       title: language === "ar" ? "تم الإرسال" : "Sent",
-      description:
-        language === "ar"
-          ? `رمز التحقق: ${code} (في الإنتاج، سيتم إرساله عبر الرسائل القصيرة)`
-          : `Verification code: ${code} (In production, sent via SMS)`,
+      description: language === "ar" ? "تم إرسال رمز التحقق" : "Verification code sent",
     })
   }
 
@@ -123,7 +128,6 @@ export function WalletTab() {
       setShow2FADialog(false)
       setVerificationCode("")
 
-      // Execute pending action
       if (pendingAction) {
         pendingAction()
         setPendingAction(null)
@@ -169,7 +173,6 @@ export function WalletTab() {
         description: language === "ar" ? "جاري معالجة الدفع..." : "Processing payment...",
       })
 
-      // Wait for transaction to complete
       setTimeout(() => {
         setTransactions(getTransactions(user.id))
         setBalance(getWalletBalance(user.id))
@@ -228,7 +231,7 @@ export function WalletTab() {
         setShowOKXDialog(false)
         setOkxAmount("")
         setIsProcessing(false)
-      }, 3500)
+      }, 2500)
     } else {
       toast({
         title: language === "ar" ? "خطأ" : "Error",
@@ -254,7 +257,6 @@ export function WalletTab() {
   const handlePiPaymentSuccess = (paymentId: string, txid: string) => {
     console.log("[v0] Pi payment successful:", { paymentId, txid })
 
-    // Refresh wallet data
     if (user) {
       setTransactions(getTransactions(user.id))
       setBalance(getWalletBalance(user.id))
@@ -265,138 +267,209 @@ export function WalletTab() {
     setPiPaymentMemo("")
   }
 
-  const getStatusIcon = (status: string) => {
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text)
+    toast({
+      title: language === "ar" ? "تم النسخ" : "Copied",
+      description: language === "ar" ? "تم نسخ العنوان" : "Address copied to clipboard",
+    })
+  }
+
+  const getStatusIcon = (status: "pending" | "success" | "failed") => {
     switch (status) {
       case "success":
-        return <CheckCircle2 className="h-4 w-4 text-secondary" />
-      case "pending":
-        return <Loader2 className="h-4 w-4 text-accent animate-spin" />
+        return <CheckCircle className="h-4 w-4 text-green-500" />
       case "failed":
-        return <XCircle className="h-4 w-4 text-destructive" />
+        return <XCircle className="h-4 w-4 text-red-500" />
       default:
-        return null
+        return <Clock className="h-4 w-4 text-yellow-500" />
     }
   }
 
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case "success":
-        return language === "ar" ? "مكتمل" : "Completed"
-      case "pending":
-        return language === "ar" ? "قيد المعالجة" : "Processing"
-      case "failed":
-        return language === "ar" ? "فشل" : "Failed"
-      default:
-        return status
-    }
+  if (!isAuthenticated) {
+    return (
+      <div className="space-y-6">
+        <Card className="bg-gradient-to-br from-primary/10 to-secondary/10 border-primary/20">
+          <CardHeader className="text-center pb-4">
+            <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center mb-4">
+              <Wallet className="h-8 w-8 text-white" />
+            </div>
+            <CardTitle className="text-2xl">{language === "ar" ? "محفظة Pi" : "Pi Wallet"}</CardTitle>
+            <CardDescription>
+              {language === "ar"
+                ? "قم بتسجيل الدخول لإدارة محفظتك وإجراء المعاملات"
+                : "Login to manage your wallet and perform transactions"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="text-center pb-6">
+            <p className="text-muted-foreground mb-6">
+              {language === "ar"
+                ? "الوصول الآمن إلى محفظتك يتطلب المصادقة عبر Pi Network"
+                : "Secure access to your wallet requires Pi Network authentication"}
+            </p>
+            <Button
+              onClick={() => setShowLoginPrompt(true)}
+              className="bg-gradient-to-r from-primary to-accent hover:opacity-90"
+            >
+              {language === "ar" ? "تسجيل الدخول للمتابعة" : "Login to Continue"}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{language === "ar" ? "ميزات المحفظة" : "Wallet Features"}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              <div>
+                <p className="font-medium text-sm">{language === "ar" ? "معاملات آمنة" : "Secure Transactions"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {language === "ar" ? "تشفير متقدم لحماية أموالك" : "Advanced encryption to protect your funds"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+              <Send className="h-5 w-5 text-primary" />
+              <div>
+                <p className="font-medium text-sm">{language === "ar" ? "تحويلات فورية" : "Instant Transfers"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {language === "ar" ? "إرسال واستقبال Pi بسرعة" : "Send and receive Pi quickly"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+              <DollarSign className="h-5 w-5 text-primary" />
+              <div>
+                <p className="font-medium text-sm">{language === "ar" ? "سجل المعاملات" : "Transaction History"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {language === "ar" ? "تتبع جميع معاملاتك" : "Track all your transactions"}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <LoginPromptDialog
+          open={showLoginPrompt}
+          onOpenChange={setShowLoginPrompt}
+          message={
+            language === "ar"
+              ? "قم بتسجيل الدخول للوصول إلى محفظتك وإجراء المعاملات"
+              : "Login to access your wallet and perform transactions"
+          }
+        />
+      </div>
+    )
   }
 
   if (!balance) return null
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t("wallet.title")}</h1>
-        <Badge variant="outline" className="gap-2">
-          <Shield className="h-3 w-3" />
-          {gateway}
-        </Badge>
-      </div>
-
-      <Card className="p-6 bg-gradient-to-br from-primary via-secondary to-accent text-white border-0 shadow-xl">
-        <div className="flex items-center justify-between mb-4">
+      <Card className="bg-gradient-to-br from-primary to-accent text-white">
+        <CardHeader className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Wallet className="h-5 w-5" />
-            <span className="text-sm font-medium opacity-90">{t("wallet.balance")}</span>
+            <CardTitle className="text-sm font-medium opacity-90">{t("wallet.balance")}</CardTitle>
           </div>
-          <Badge className="bg-white/20 text-white border-0 hover:bg-white/30">Pi Network</Badge>
-        </div>
-
-        <div className="mb-6">
+          <Badge variant="outline" className="gap-2">
+            <Shield className="h-3 w-3" />
+            {gateway}
+          </Badge>
+        </CardHeader>
+        <CardContent className="mb-6">
           <div className="text-4xl font-bold mb-1">{formatPi(balance.pi)}</div>
           <div className="flex items-center gap-2 text-sm opacity-90">
             <span>≈ {formatUsd(balance.usd)}</span>
-            <TrendingUp className="h-4 w-4" />
+            <ArrowUpRight className="h-4 w-4" />
             <span className="text-xs">+2.5%</span>
           </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
+        </CardContent>
+        <CardContent className="grid grid-cols-3 gap-3">
           <Button
-            onClick={() => setShowSendDialog(true)}
-            className="bg-white text-primary hover:bg-white/90 hover:scale-105 active:scale-95 transition-all"
+            variant="outline"
+            className="flex-col h-auto py-4 gap-2 bg-transparent"
+            onClick={() => requireAuth(() => setShowSendDialog(true))}
           >
-            <ArrowUpRight className="h-4 w-4 mr-1" />
-            {language === "ar" ? "إرسال" : "Send"}
+            <Send className="h-5 w-5" />
+            <span className="text-xs">{language === "ar" ? "إرسال" : "Send"}</span>
           </Button>
           <Button
-            onClick={() => setShowReceiveDialog(true)}
-            className="bg-white text-primary hover:bg-white/90 hover:scale-105 active:scale-95 transition-all"
+            variant="outline"
+            className="flex-col h-auto py-4 gap-2 bg-transparent"
+            onClick={() => requireAuth(() => setShowReceiveDialog(true))}
           >
-            <ArrowDownLeft className="h-4 w-4 mr-1" />
-            {language === "ar" ? "استقبال" : "Receive"}
+            <Download className="h-5 w-5" />
+            <span className="text-xs">{language === "ar" ? "استقبال" : "Receive"}</span>
           </Button>
           <Button
-            onClick={() => setShowOKXDialog(true)}
-            className="bg-white text-primary hover:bg-white/90 hover:scale-105 active:scale-95 transition-all"
+            variant="outline"
+            className="flex-col h-auto py-4 gap-2 bg-transparent"
+            onClick={() => requireAuth(() => setShowPiPaymentDialog(true))}
           >
-            <Download className="h-4 w-4 mr-1" />
-            {language === "ar" ? "من OKX" : "From OKX"}
+            <Wallet className="h-5 w-5" />
+            <span className="text-xs">{language === "ar" ? "Pi SDK" : "Pi SDK"}</span>
           </Button>
-        </div>
+        </CardContent>
       </Card>
 
-      <Card className="p-5 bg-gradient-to-br from-accent/10 to-accent/5 border-accent/30">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-base">
-            {language === "ar" ? "الدفع بواسطة Pi Network" : "Pay with Pi Network"}
-          </h3>
+      <Card>
+        <CardHeader>
+          <CardTitle>{language === "ar" ? "دفع بواسطة Pi Network" : "Pay with Pi Network"}</CardTitle>
           <Badge className="bg-accent/20 text-accent border-accent/30">Pi SDK v2.0</Badge>
-        </div>
-        <p className="text-sm text-muted-foreground mb-4">
-          {language === "ar"
-            ? "استخدم Pi SDK للدفع المباشر والآمن عبر شبكة Pi"
-            : "Use Pi SDK for direct and secure payments via Pi Network"}
-        </p>
-        <Button
-          onClick={() => setShowPiPaymentDialog(true)}
-          className="w-full bg-gradient-to-r from-accent to-accent/80 hover:from-accent/90 hover:to-accent/70"
-        >
-          {language === "ar" ? "الدفع بواسطة Pi" : "Pay with Pi"}
-        </Button>
+        </CardHeader>
+        <CardContent className="mb-4">
+          <p className="text-sm text-muted-foreground">
+            {language === "ar"
+              ? "استخدم Pi SDK للدفع المباشر والآمن عبر شبكة Pi"
+              : "Use Pi SDK for direct and secure payments via Pi Network"}
+          </p>
+          <Button
+            onClick={() => requireAuth(() => setShowPiPaymentDialog(true))}
+            className="w-full bg-gradient-to-r from-accent to-accent/80 hover:from-accent/90 hover:to-accent/70"
+          >
+            {language === "ar" ? "الدفع بواسطة Pi" : "Pay with Pi"}
+          </Button>
+        </CardContent>
       </Card>
 
-      <Card className="p-5 bg-gradient-to-br from-accent/5 to-accent/10 border-accent/20">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-base">
-            {language === "ar" ? "مراقب التحويل OKX → Pi" : "OKX → Pi Transfer Monitor"}
-          </h3>
-          <ExternalLink className="h-5 w-5 text-accent" />
-        </div>
-        <p className="text-sm text-muted-foreground mb-4">
-          {language === "ar"
-            ? "مراقبة والتحقق من التحويلات من بورصة OKX إلى محفظة Pi الخاصة بك"
-            : "Monitor and verify transfers from OKX exchange to your Pi wallet"}
-        </p>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock className="h-4 w-4" />
-          <span>
-            {language === "ar" ? "آخر تحديث:" : "Last updated:"}{" "}
-            {new Date(balance.lastUpdated).toLocaleString(language)}
-          </span>
-        </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>{language === "ar" ? "مراقب التحويل OKX → Pi" : "OKX → Pi Transfer Monitor"}</CardTitle>
+          <Shield className="h-5 w-5 text-accent" />
+        </CardHeader>
+        <CardContent className="mb-4">
+          <p className="text-sm text-muted-foreground">
+            {language === "ar"
+              ? "مراقبة والتحقق من التحويلات من بورصة OKX إلى محفظة Pi الخاصة بك"
+              : "Monitor and verify transfers from OKX exchange to your Pi wallet"}
+          </p>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Clock className="h-4 w-4" />
+            <span>
+              {language === "ar" ? "آخر تحديث:" : "Last updated:"}{" "}
+              {new Date(balance.lastUpdated).toLocaleString(language)}
+            </span>
+          </div>
+        </CardContent>
       </Card>
 
-      <div>
-        <h2 className="font-bold text-lg mb-4">{language === "ar" ? "سجل المعاملات" : "Transaction History"}</h2>
-        {transactions.length === 0 ? (
-          <Card className="p-8 text-center">
-            <Wallet className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
-            <p className="text-muted-foreground">{language === "ar" ? "لا توجد معاملات بعد" : "No transactions yet"}</p>
-          </Card>
-        ) : (
-          <Card className="divide-y divide-border">
-            {transactions.map((tx) => (
+      <Card>
+        <CardHeader>
+          <CardTitle>{language === "ar" ? "سجل المعاملات" : "Transaction History"}</CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y divide-border">
+          {transactions.length === 0 ? (
+            <div className="p-8 text-center">
+              <Wallet className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
+              <p className="text-muted-foreground">
+                {language === "ar" ? "لا توجد معاملات بعد" : "No transactions yet"}
+              </p>
+            </div>
+          ) : (
+            transactions.map((tx) => (
               <div key={tx.id} className="p-4 flex items-center gap-4 hover:bg-muted/30 transition-colors">
                 <div
                   className={`h-12 w-12 rounded-xl flex items-center justify-center flex-shrink-0 ${
@@ -428,7 +501,7 @@ export function WalletTab() {
                     <Badge variant="outline" className="text-xs">
                       {tx.gateway === "pi_network" ? "Pi Network" : "OKX"}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">{getStatusText(tx.status)}</span>
+                    <span className="text-xs text-muted-foreground">{getStatusIcon(tx.status)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     {new Date(tx.timestamp).toLocaleString(language)}
@@ -443,10 +516,10 @@ export function WalletTab() {
                   <div className="text-xs text-muted-foreground">{formatUsd(Math.abs(tx.amountUsd))}</div>
                 </div>
               </div>
-            ))}
-          </Card>
-        )}
-      </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={showPiPaymentDialog} onOpenChange={setShowPiPaymentDialog}>
         <DialogContent>
@@ -478,7 +551,7 @@ export function WalletTab() {
 
             <div>
               <Label>{language === "ar" ? "الوصف" : "Memo"}</Label>
-              <Textarea
+              <Input
                 placeholder={language === "ar" ? "وصف الدفع..." : "Payment description..."}
                 value={piPaymentMemo}
                 onChange={(e) => setPiPaymentMemo(e.target.value)}
@@ -557,7 +630,7 @@ export function WalletTab() {
 
             <div>
               <Label>{language === "ar" ? "الوصف (اختياري)" : "Description (optional)"}</Label>
-              <Textarea
+              <Input
                 placeholder={language === "ar" ? "ملاحظة..." : "Note..."}
                 value={sendForm.description}
                 onChange={(e) => setSendForm({ ...sendForm, description: e.target.value })}
@@ -572,7 +645,7 @@ export function WalletTab() {
             <Button onClick={initiateSendWith2FA} disabled={isProcessing}>
               {isProcessing ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Clock className="h-4 w-4 mr-2 animate-spin" />
                   {language === "ar" ? "جاري المعالجة..." : "Processing..."}
                 </>
               ) : (
@@ -604,16 +677,7 @@ export function WalletTab() {
               <Label>{language === "ar" ? "عنوان المحفظة" : "Wallet Address"}</Label>
               <div className="flex gap-2">
                 <Input value={user?.piId || ""} readOnly className="font-mono" />
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    navigator.clipboard.writeText(user?.piId || "")
-                    toast({
-                      title: language === "ar" ? "تم النسخ" : "Copied",
-                      description: language === "ar" ? "تم نسخ العنوان" : "Address copied to clipboard",
-                    })
-                  }}
-                >
+                <Button variant="outline" onClick={() => copyToClipboard(user?.piId || "")}>
                   {language === "ar" ? "نسخ" : "Copy"}
                 </Button>
               </div>
@@ -674,7 +738,7 @@ export function WalletTab() {
             <Button onClick={initiateOKXWith2FA} disabled={isProcessing}>
               {isProcessing ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Clock className="h-4 w-4 mr-2 animate-spin" />
                   {language === "ar" ? "جاري المعالجة..." : "Processing..."}
                 </>
               ) : (
@@ -739,12 +803,22 @@ export function WalletTab() {
               {language === "ar" ? "إلغاء" : "Cancel"}
             </Button>
             <Button onClick={handleVerify2FA} disabled={verificationCode.length !== 6}>
-              <CheckCircle2 className="h-4 w-4 mr-2" />
+              <CheckCircle className="h-4 w-4 mr-2" />
               {language === "ar" ? "تحقق" : "Verify"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LoginPromptDialog
+        open={showLoginPrompt}
+        onOpenChange={setShowLoginPrompt}
+        message={
+          language === "ar"
+            ? "يجب عليك تسجيل الدخول لإجراء معاملات المحفظة"
+            : "You need to login to perform wallet transactions"
+        }
+      />
     </div>
   )
 }

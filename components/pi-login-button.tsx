@@ -8,7 +8,11 @@ import { useToast } from "@/components/ui/use-toast"
 import { authenticatePiUser, isPiSDKAvailable, initializePiSDK } from "@/lib/pi-sdk"
 import { Loader2 } from "lucide-react"
 
-export function PiLoginButton() {
+interface PiLoginButtonProps {
+  variant?: "full" | "compact"
+}
+
+export function PiLoginButton({ variant = "full" }: PiLoginButtonProps) {
   const [isLoading, setIsLoading] = useState(false)
   const { t } = useLanguage()
   const { refreshUser } = useAuth()
@@ -42,9 +46,8 @@ export function PiLoginButton() {
         return
       }
 
-      // Authenticate with Pi Network
       console.log("[v0] Starting Pi authentication...")
-      const piUser = await authenticatePiUser(["username", "payments"])
+      const piUser = await authenticatePiUser(["username", "payments", "wallet_address"])
       console.log("[v0] Pi authentication successful:", piUser)
 
       // Send to backend for verification and user creation/update
@@ -54,6 +57,7 @@ export function PiLoginButton() {
         body: JSON.stringify({
           uid: piUser.uid,
           username: piUser.username,
+          walletAddress: piUser.walletAddress,
           accessToken: piUser.accessToken,
         }),
       })
@@ -95,6 +99,29 @@ export function PiLoginButton() {
     }
   }
 
+  if (variant === "compact") {
+    return (
+      <Button
+        onClick={handlePiLogin}
+        disabled={isLoading}
+        size="sm"
+        className="bg-gradient-to-r from-[#7A4DFE] to-[#5CFFEE] hover:opacity-90 text-white font-semibold"
+      >
+        {isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <>
+            <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
+            </svg>
+            {t("auth.login")}
+          </>
+        )}
+      </Button>
+    )
+  }
+
+  // Full variant for auth screen
   return (
     <Button
       onClick={handlePiLogin}
@@ -103,12 +130,12 @@ export function PiLoginButton() {
     >
       {isLoading ? (
         <>
-          <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           {t("auth.connecting")}
         </>
       ) : (
         <>
-          <svg className="ml-2 h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+          <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
           </svg>
           {t("auth.loginWithPi")}

@@ -10,7 +10,6 @@ import { WalletTab } from "@/components/tabs/wallet-tab"
 import { ProfileTab } from "@/components/tabs/profile-tab"
 import { OmniBot } from "@/components/omni-bot"
 import { WelcomePopup } from "@/components/welcome-popup"
-import { AuthScreen } from "@/components/auth-screen"
 import { useAuth } from "@/components/auth-provider"
 import { ErrorBoundary } from "@/components/error-boundary"
 import { Card } from "@/components/ui/card"
@@ -21,7 +20,7 @@ import { enableAutoRecovery, markLoadingStart, markLoadingComplete } from "@/lib
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState("home")
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isLoading } = useAuth()
   const [tabLoading, setTabLoading] = useState(false)
   const [recoveryReport, setRecoveryReport] = useState<any>(null)
   const [showRecovery, setShowRecovery] = useState(false)
@@ -88,10 +87,6 @@ export default function HomePage() {
         </div>
       </div>
     )
-  }
-
-  if (!isAuthenticated) {
-    return <AuthScreen />
   }
 
   const TabLoadingFallback = () => (

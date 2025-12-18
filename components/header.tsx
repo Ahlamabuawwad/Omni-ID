@@ -4,11 +4,14 @@ import { Bell, Settings, Moon, Sun, Languages } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "next-themes"
 import { useLanguage } from "@/components/language-provider"
+import { useAuth } from "@/components/auth-provider"
+import { PiLoginButton } from "@/components/pi-login-button"
 import Image from "next/image"
 
 export function Header() {
   const { theme, setTheme } = useTheme()
   const { language, setLanguage, t } = useLanguage()
+  const { isAuthenticated, user } = useAuth()
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -26,31 +29,37 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setLanguage(language === "ar" ? "en" : "ar")}
-            title={t("switchLanguage")}
-          >
-            <Languages className="h-5 w-5" />
-          </Button>
+          {!isAuthenticated ? (
+            <PiLoginButton variant="compact" />
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setLanguage(language === "ar" ? "en" : "ar")}
+                title={t("switchLanguage")}
+              >
+                <Languages className="h-5 w-5" />
+              </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            title={t("switchTheme")}
-          >
-            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                title={t("switchTheme")}
+              >
+                {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              </Button>
 
-          <Button variant="ghost" size="icon" title={t("notifications")}>
-            <Bell className="h-5 w-5" />
-          </Button>
+              <Button variant="ghost" size="icon" title={t("notifications")}>
+                <Bell className="h-5 w-5" />
+              </Button>
 
-          <Button variant="ghost" size="icon" title={t("settings")}>
-            <Settings className="h-5 w-5" />
-          </Button>
+              <Button variant="ghost" size="icon" title={t("settings")}>
+                <Settings className="h-5 w-5" />
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>

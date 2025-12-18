@@ -12,10 +12,10 @@ The Omni ID app now uses **Tesseract.js v6.0.1** for accurate OCR (Optical Chara
 
 ### 2. Verification Flow
 
-\`\`\`
+```
 User uploads ID image → Tesseract OCR extracts text → Extract ID number
 → Compare with manual entry → Match? → Continue | Stop
-\`\`\`
+```
 
 #### Step-by-Step Process:
 
@@ -34,7 +34,7 @@ User uploads ID image → Tesseract OCR extracts text → Extract ID number
 ### 3. Key Functions
 
 #### `extractIdNumberFromImage()`
-\`\`\`typescript
+```typescript
 // Located in: lib/ocr-verification.ts
 
 Parameters:
@@ -50,10 +50,10 @@ Returns: OCRResult {
   confidence: number        // OCR confidence (0-100%)
   message: string          // Result message
 }
-\`\`\`
+```
 
 #### `verifyIdentityData()`
-\`\`\`typescript
+```typescript
 // Multi-field verification function
 
 Parameters:
@@ -66,7 +66,7 @@ Parameters:
 
 Returns: OCRResult
 - Checks name, ID, and birth date all match the document
-\`\`\`
+```
 
 ### 4. Error Messages
 
